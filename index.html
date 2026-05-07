@@ -9,29 +9,28 @@
 <body>
 
   <!-- =============================================
+       THEME TOGGLE
+       Fixed button — always visible on all screens
+  ============================================= -->
+  <button id="btn-theme" class="theme-toggle" aria-label="Toggle light/dark mode">
+    <span class="toggle-icon">☀️</span>
+    <span class="toggle-label"> LIGHT</span>
+  </button>
+
+  <!-- =============================================
        MAIN MENU SCREEN
-       Shown at startup, hidden once game starts
   ============================================= -->
   <div id="screen-menu" class="screen active">
     <div class="panel">
       <div class="pokemon-logo">POKÉMON</div>
-      <h1 class="game-title">EKANS</h1>
+      <h1 class="game-title">SNAKE GAME</h1>
       <p class="game-subtitle">Snake Edition</p>
 
-      <!-- Ekans ASCII art placeholder (no external assets needed) -->
       <div class="ekans-art" aria-label="Ekans illustration">
-        <div class="snake-preview">
-          <span class="head">@</span>
-          <span class="body">~</span>
-          <span class="body">~</span>
-          <span class="body">~</span>
-          <span class="body">~</span>
-          <span class="tail">o</span>
-        </div>
-        <p class="dex-entry">No. 023 — EKANS<br />Moves faster as it grows longer.</p>
+        <img id="gif" class="gif" />
+        <p class="dex-entry" id="dex-entry">
       </div>
 
-      <!-- Difficulty selection -->
       <div class="difficulty-selector">
         <p class="label">SELECT DIFFICULTY</p>
         <div class="difficulty-buttons">
@@ -48,17 +47,15 @@
 
   <!-- =============================================
        GAME SCREEN
-       Contains the canvas + HUD overlay
   ============================================= -->
   <div id="screen-game" class="screen">
-    <!-- HUD: score and level displayed above the canvas -->
     <div id="hud">
       <div class="hud-item">
         <span class="hud-label">SCORE</span>
         <span id="hud-score" class="hud-value">0</span>
       </div>
       <div class="hud-item hud-center">
-        <span class="hud-label">EKANS</span>
+        <span class="hud-label">POKEMON</span>
       </div>
       <div class="hud-item hud-right">
         <span class="hud-label">LEVEL</span>
@@ -66,10 +63,8 @@
       </div>
     </div>
 
-    <!-- The main game canvas — all rendering happens here -->
     <canvas id="game-canvas"></canvas>
 
-    <!-- Pause overlay — shown/hidden via class toggle -->
     <div id="overlay-pause" class="overlay hidden">
       <div class="panel compact">
         <h2>⏸ PAUSED</h2>
@@ -82,14 +77,11 @@
 
   <!-- =============================================
        GAME OVER SCREEN
-       Shown when Ekans collides with wall or self
   ============================================= -->
   <div id="screen-gameover" class="screen">
     <div class="panel">
-      <div class="fainted-text">EKANS<br/>FAINTED!</div>
-      <div class="ekans-fainted" aria-label="Fainted Ekans">
-        <span class="fainted-art">@_~_~_~_o</span>
-      </div>
+      <div class="fainted-text">YOUR POKEMON<br/>FAINTED!</div>
+
       <div class="final-stats">
         <div class="stat-row">
           <span>SCORE</span>

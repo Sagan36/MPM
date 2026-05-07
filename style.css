@@ -1,425 +1,459 @@
 /* =============================================
-   EKANS SNAKE GAME — STYLESHEET
-   Pokémon-inspired pixel aesthetic
-   Uses CSS custom properties for easy theming
-============================================= */
+    EKANS SNAKE GAME — STYLESHEET
+    Pokémon-inspired pixel aesthetic
+    Uses CSS custom properties for easy theming
+  ============================================= */
 
-/* --- FONTS & RESET --- */
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  /* --- FONTS & RESET --- */
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-/* Custom properties — Pokémon color palette */
-:root {
-  --color-bg:          #1a1a2e;       /* Deep navy — night sky */
-  --color-surface:     #16213e;       /* Darker panel surface */
-  --color-panel-bg:    #0f3460;       /* Rich blue panel */
-  --color-panel-border:#e94560;       /* Pokémon red accent */
-
-  --color-ekans-head:  #8b5cf6;       /* Purple — Ekans signature color */
-  --color-ekans-body:  #7c3aed;       /* Darker purple body */
-  --color-ekans-eye:   #fbbf24;       /* Yellow eyes */
-  --color-ekans-outline:#4c1d95;      /* Dark outline */
-
-  --color-berry:       #ef4444;       /* Red berry (Oran berry) */
-  --color-berry-shine: #fca5a5;       /* Berry highlight */
-  --color-berry-leaf:  #22c55e;       /* Berry leaf */
-
-  --color-grid:        #1e2a4a;       /* Subtle grid lines */
-  --color-grid-border: #2d3a5c;       /* Grid border */
-
-  --color-text:        #e2e8f0;       /* Light text */
-  --color-text-dim:    #94a3b8;       /* Muted text */
-  --color-gold:        #fbbf24;       /* Score highlight gold */
-  --color-red:         #e94560;       /* Accent red */
-
-  --font-pixel: 'Press Start 2P', 'Courier New', monospace;
-
-  /* Grid dimensions — also used in JS */
-  --cell-size: 24px;
-  --grid-cols: 25;
-  --grid-rows: 20;
-}
-
-/* --- BASE LAYOUT --- */
-html, body {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  image-rendering: pixelated;
-}
-
-/* --- SCREEN SYSTEM ---
-   Each "screen" is a full-page layer.
-   Only the .active one is visible.
-*/
-.screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-}
-
-.screen.active {
-  opacity: 1;
-  pointer-events: all;
-}
-
-/* --- PANEL (used in menus and overlays) --- */
-.panel {
-  background: var(--color-surface);
-  border: 3px solid var(--color-panel-border);
-  border-radius: 4px;
-  padding: 32px 40px;
-  text-align: center;
-  max-width: 480px;
-  width: 90%;
-
-  /* Pixel-art style box shadow for depth */
-  box-shadow:
-    0 0 0 1px var(--color-panel-bg),
-    0 8px 32px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-.panel.compact {
-  padding: 24px 32px;
-  max-width: 320px;
-}
-
-/* --- MAIN MENU STYLES --- */
-.pokemon-logo {
-  font-size: 8px;
-  letter-spacing: 6px;
-  color: var(--color-gold);
-  margin-bottom: 4px;
-}
-
-.game-title {
-  font-size: 36px;
-  color: var(--color-panel-border);
-  letter-spacing: 4px;
-  text-shadow:
-    3px 3px 0 #7b1e2d,
-    0 0 20px rgba(233, 69, 96, 0.5);
-  margin-bottom: 4px;
-}
-
-.game-subtitle {
-  font-size: 8px;
-  color: var(--color-text-dim);
-  letter-spacing: 3px;
-  margin-bottom: 24px;
-}
-
-/* Ekans preview on menu */
-.ekans-art {
-  background: var(--color-bg);
-  border: 2px solid var(--color-grid-border);
-  border-radius: 4px;
-  padding: 16px;
-  margin: 16px 0 24px;
-}
-
-.snake-preview {
-  font-size: 20px;
-  letter-spacing: 2px;
-  margin-bottom: 10px;
-}
-
-.snake-preview .head { color: var(--color-ekans-head); }
-.snake-preview .body { color: var(--color-ekans-body); }
-.snake-preview .tail { color: var(--color-text-dim); }
-
-.dex-entry {
-  font-size: 7px;
-  color: var(--color-text-dim);
-  line-height: 1.8;
-}
-
-/* --- DIFFICULTY SELECTOR --- */
-.difficulty-selector {
-  margin-bottom: 20px;
-}
-
-.difficulty-selector .label {
-  font-size: 7px;
-  color: var(--color-text-dim);
-  margin-bottom: 8px;
-  letter-spacing: 2px;
-}
-
-.difficulty-buttons {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-}
-
-.diff-btn {
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  padding: 6px 12px;
-  background: var(--color-bg);
-  color: var(--color-text-dim);
-  border: 2px solid var(--color-grid-border);
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.diff-btn:hover {
-  border-color: var(--color-gold);
-  color: var(--color-gold);
-}
-
-.diff-btn.active {
-  background: var(--color-panel-border);
-  border-color: var(--color-panel-border);
-  color: white;
-}
-
-/* --- BUTTONS --- */
-.btn-primary {
-  display: block;
-  width: 100%;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  padding: 14px;
-  background: var(--color-panel-border);
-  color: white;
-  border: none;
-  border-radius: 2px;
-  cursor: pointer;
-  letter-spacing: 2px;
-  margin-bottom: 10px;
-  transition: all 0.15s;
-
-  /* Pokémon-style bottom shadow for 3D feel */
-  box-shadow: 0 4px 0 #7b1e2d;
-}
-
-.btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 #7b1e2d;
-}
-
-.btn-primary:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 #7b1e2d;
-}
-
-.btn-secondary {
-  display: block;
-  width: 100%;
-  font-family: var(--font-pixel);
-  font-size: 8px;
-  padding: 10px;
-  background: transparent;
-  color: var(--color-text-dim);
-  border: 2px solid var(--color-grid-border);
-  border-radius: 2px;
-  cursor: pointer;
-  letter-spacing: 2px;
-  transition: all 0.15s;
-}
-
-.btn-secondary:hover {
-  border-color: var(--color-text-dim);
-  color: var(--color-text);
-}
-
-.controls-hint {
-  font-size: 6px;
-  color: var(--color-text-dim);
-  margin-top: 12px;
-  line-height: 2;
-}
-
-/* --- GAME SCREEN LAYOUT --- */
-#screen-game {
-  flex-direction: column;
-  gap: 0;
-}
-
-/* HUD — the score bar above the canvas */
-#hud {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: calc(var(--cell-size) * var(--grid-cols));
-  max-width: 95vw;
-  background: var(--color-surface);
-  border: 2px solid var(--color-grid-border);
-  border-bottom: none;
-  padding: 8px 16px;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hud-item.hud-right {
-  text-align: right;
-}
-
-.hud-item.hud-center {
-  text-align: center;
-}
-
-.hud-label {
-  font-size: 6px;
-  color: var(--color-text-dim);
-  letter-spacing: 2px;
-}
-
-.hud-value {
-  font-size: 12px;
-  color: var(--color-gold);
-}
-
-/* Canvas — the main game rendering surface */
-#game-canvas {
-  display: block;
-  border: 2px solid var(--color-grid-border);
-  background: var(--color-bg);
-  image-rendering: pixelated;
-}
-
-/* --- PAUSE OVERLAY --- */
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(2px);
-  transition: opacity 0.2s;
-}
-
-.overlay.hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.overlay .panel h2 {
-  font-size: 16px;
-  margin-bottom: 12px;
-  color: var(--color-gold);
-}
-
-.overlay .panel p {
-  font-size: 7px;
-  color: var(--color-text-dim);
-  margin-bottom: 20px;
-  line-height: 1.8;
-}
-
-/* --- GAME OVER SCREEN --- */
-.fainted-text {
-  font-size: 22px;
-  color: var(--color-panel-border);
-  line-height: 1.4;
-  margin-bottom: 12px;
-  text-shadow: 2px 2px 0 #7b1e2d;
-}
-
-.ekans-fainted {
-  background: var(--color-bg);
-  border: 2px solid var(--color-grid-border);
-  border-radius: 4px;
-  padding: 12px;
-  margin-bottom: 20px;
-}
-
-.fainted-art {
-  font-size: 14px;
-  color: var(--color-text-dim);
-  letter-spacing: 2px;
-}
-
-/* Final stats table on game over */
-.final-stats {
-  width: 100%;
-  margin-bottom: 24px;
-}
-
-.stat-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--color-grid-border);
-  font-size: 7px;
-}
-
-.stat-row:last-child {
-  border-bottom: none;
-}
-
-.stat-row span:last-child {
-  color: var(--color-gold);
-}
-
-/* --- ANIMATIONS --- */
-
-/* Berry pulse — draws attention to the food item */
-@keyframes berry-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
-}
-
-/* Score pop — visual feedback when score increases */
-@keyframes score-pop {
-  0%   { transform: scale(1); }
-  50%  { transform: scale(1.3); color: white; }
-  100% { transform: scale(1); }
-}
-
-.score-pop {
-  animation: score-pop 0.3s ease-out;
-}
-
-/* Screen flash when Ekans eats a berry */
-@keyframes flash {
-  0%   { background: rgba(139, 92, 246, 0.0); }
-  25%  { background: rgba(139, 92, 246, 0.15); }
-  100% { background: rgba(139, 92, 246, 0.0); }
-}
-
-.flash-eat {
-  animation: flash 0.25s ease-out;
-}
-
-/* --- RESPONSIVE ADJUSTMENTS ---
-   On small screens, scale the canvas down
-   (handled in JS but CSS sets sensible defaults)
-*/
-@media (max-width: 700px) {
+  /* =============================================
+    DARK MODE (default)
+  ============================================= */
   :root {
-    --cell-size: 16px;
-    --grid-cols: 20;
+    --color-bg:          #282631;
+    --color-surface:     #302B46;
+    --color-panel-bg:    #2F213A;
+    --color-panel-border:#613D69;
+
+    --color-ekans-head:  #613D69;
+    --color-ekans-body:  #4a2e52;
+    --color-ekans-eye:   #9C9B9D;
+    --color-ekans-outline:#1e1824;
+
+    --color-berry:       #3B82F6;
+    --color-berry-shine: #93C5FD;
+    --color-berry-leaf:  #22c55e;
+
+    --color-grid:        #2F213A;
+    --color-grid-border: #7C7880;
+
+    --color-text:        #9C9B9D;
+    --color-text-dim:    #7C7880;
+    --color-gold:        #9B9B9B;
+    --color-red:         #613D69;
+
+    --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+
+    --cell-size: 40px;
+    --grid-cols: 25;
     --grid-rows: 20;
   }
 
+  /* =============================================
+    LIGHT MODE
+  ============================================= */
+  [data-theme="light"] {
+    --color-bg:          #f0ede3;
+    --color-surface:     #faf8f2;
+    --color-panel-bg:    #e8e0d0;
+    --color-panel-border:#c0392b;
+
+    --color-ekans-head:  #6d28d9;
+    --color-ekans-body:  #5b21b6;
+    --color-ekans-eye:   #d97706;
+    --color-ekans-outline:#3b0764;
+
+    --color-berry:       #2563EB;
+    --color-berry-shine: #93C5FD;
+    --color-berry-leaf:  #16a34a;
+
+    --color-grid:        #ddd8cc;
+    --color-grid-border: #bdb5a6;
+
+    --color-text:        #1c1917;
+    --color-text-dim:    #57534e;
+    --color-gold:        #b45309;
+    --color-red:         #c0392b;
+  }
+
+  /* --- BASE LAYOUT --- */
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-pixel);
+    font-size: 10px;
+    image-rendering: pixelated;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  body:not([data-theme="light"]) {
+    background-image: url('PiJwLn5.jpeg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
+  /* --- SCREEN SYSTEM --- */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* --- PANEL --- */
   .panel {
-    padding: 20px 24px;
+    background: var(--color-surface);
+    border: 3px solid var(--color-panel-border);
+    border-radius: 4px;
+    padding: 32px 40px;
+    text-align: center;
+    max-width: 480px;
+    width: 90%;
+    box-shadow:
+      0 0 0 1px var(--color-panel-bg),
+      0 8px 32px rgba(0, 0, 0, 0.15),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  .panel.compact {
+    padding: 24px 32px;
+    max-width: 320px;
+  }
+
+  /* --- THEME TOGGLE BUTTON --- */
+  .theme-toggle {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 1000;
+    background: var(--color-surface);
+    border: 2px solid var(--color-grid-border);
+    border-radius: 2px;
+    padding: 6px 10px;
+    font-family: var(--font-pixel);
+    font-size: 8px;
+    color: var(--color-text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--color-gold);
+    color: var(--color-gold);
+  }
+
+  .theme-toggle .toggle-label {
+    display: inline;
+  }
+
+  @media (max-width: 500px) {
+    .theme-toggle .toggle-label {
+      display: none;
+    }
+  }
+
+  /* --- MAIN MENU STYLES --- */
+  .pokemon-logo {
+    font-size: 8px;
+    letter-spacing: 6px;
+    color: var(--color-gold);
+    margin-bottom: 4px;
   }
 
   .game-title {
-    font-size: 24px;
+    font-size: 36px;
+    color: rgba(255, 255, 255, 0.95);
+    letter-spacing: 4px;
+    text-shadow:
+      3px 3px 0 rgba(139, 88, 88, 0.2),
+      0 0 20px rgba(233, 69, 96, 0.3);
+    margin-bottom: 4px;
   }
-}
+
+  .game-subtitle {
+    font-size: 8px;
+    color: var(--color-text-dim);
+    letter-spacing: 3px;
+    margin-bottom: 24px;
+  }
+
+  .ekans-art {
+    background:  rgba(212, 168, 168, 0.2);
+    border: 2px solid var(--color-grid-border);
+    border-radius: 4px;
+    padding: 16px;
+    margin: 16px 0 24px;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  .dex-entry {
+    font-size: 10px;
+    color: var(--color-text-dim);
+    line-height: 1.8;
+  }
+
+  /* --- DIFFICULTY SELECTOR --- */
+  .difficulty-selector {
+    margin-bottom: 20px;
+  }
+
+  .difficulty-selector .label {
+    font-size: 7px;
+    color: var(--color-text-dim);
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+  }
+
+  .difficulty-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .gif {
+    width: 70px;
+    image-rendering: pixelated;
+    margin-bottom: 5px;
+  }
+
+  .diff-btn {
+    font-family: var(--font-pixel);
+    font-size: 7px;
+    padding: 6px 12px;
+    background: var(--color-bg);
+    color: var(--color-text-dim);
+    border: 2px solid var(--color-grid-border);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .diff-btn:hover {
+    border-color: var(--color-gold);
+    color: var(--color-gold);
+  }
+
+  .diff-btn.active {
+    background: var(--color-panel-border);
+    border-color: var(--color-panel-border);
+    color: white;
+  }
+
+  /* --- BUTTONS --- */
+  .btn-primary {
+    display: block;
+    width: 100%;
+    font-family: var(--font-pixel);
+    font-size: 10px;
+    padding: 14px;
+    background: var(--color-panel-border);
+    color: white;
+    border: none;
+    border-radius: 2px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    transition: all 0.15s;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  .btn-primary:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  .btn-secondary {
+    display: block;
+    width: 100%;
+    font-family: var(--font-pixel);
+    font-size: 8px;
+    padding: 10px;
+    background: transparent;
+    color: var(--color-text-dim);
+    border: 2px solid var(--color-grid-border);
+    border-radius: 2px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.15s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--color-text-dim);
+    color: var(--color-text);
+  }
+
+  .controls-hint {
+    font-size: 6px;
+    color: var(--color-text-dim);
+    margin-top: 12px;
+    line-height: 2;
+  }
+
+  /* --- GAME SCREEN LAYOUT --- */
+  #screen-game {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* HUD */
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: calc(var(--cell-size) * var(--grid-cols));
+    max-width: 95vw;
+    background: var(--color-surface);
+    border: 2px solid var(--color-grid-border);
+    border-bottom: none;
+    padding: 8px 16px;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hud-item.hud-right  { text-align: right; }
+  .hud-item.hud-center { text-align: center; }
+
+  .hud-label {
+    font-size: 6px;
+    color: var(--color-text-dim);
+    letter-spacing: 2px;
+  }
+
+  .hud-value {
+    font-size: 12px;
+    color: var(--color-gold);
+  }
+
+  /* Canvas */
+  #game-canvas {
+    display: block;
+    border: 2px solid var(--color-grid-border);
+    background: var(--color-bg);
+    image-rendering: pixelated;
+    transition: border-color 0.3s ease;
+  }
+
+  /* --- PAUSE OVERLAY --- */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+    transition: opacity 0.2s;
+  }
+
+  [data-theme="light"] .overlay {
+    background: rgba(240, 237, 227, 0.75);
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .overlay .panel h2 {
+    font-size: 16px;
+    margin-bottom: 12px;
+    color: var(--color-gold);
+  }
+
+  .overlay .panel p {
+    font-size: 7px;
+    color: var(--color-text-dim);
+    margin-bottom: 20px;
+    line-height: 1.8;
+  }
+
+  /* --- GAME OVER SCREEN --- */
+  .fainted-text {
+    font-size: 22px;
+    color: var(--color-panel-border);
+    line-height: 1.4;
+    margin-bottom: 12px;
+    text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.15);
+  }
+
+  .final-stats {
+    width: 100%;
+    margin-bottom: 24px;
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-grid-border);
+    font-size: 7px;
+  }
+
+  .stat-row:last-child {
+    border-bottom: none;
+  }
+
+  .stat-row span:last-child {
+    color: var(--color-gold);
+  }
+
+  /* --- ANIMATIONS --- */
+  @keyframes score-pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.3); color: white; }
+    100% { transform: scale(1); }
+  }
+
+  .score-pop {
+    animation: score-pop 0.3s ease-out;
+  }
+
+  @keyframes flash {
+    0%   { background: rgba(59, 130, 246, 0.0); }
+    25%  { background: rgba(59, 130, 246, 0.15); }
+    100% { background: rgba(59, 130, 246, 0.0); }
+  }
+
+  .flash-eat {
+    animation: flash 0.25s ease-out;
+  }
+
+  /* --- RESPONSIVE --- */
+  @media (max-width: 700px) {
+    :root {
+      --cell-size: 16px;
+      --grid-cols: 20;
+      --grid-rows: 20;
+    }
+
+    .panel {
+      padding: 20px 24px;
+    }
+
+    .game-title {
+      font-size: 24px;
+    }
+  }

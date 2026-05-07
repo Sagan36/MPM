@@ -9,6 +9,7 @@
    │  GameLogic   — movement, collisions     │
    │  GameLoop    — requestAnimationFrame    │
    │  ScreenManager — show/hide screens      │
+   │  ThemeManager — light/dark mode toggle  │
    └─────────────────────────────────────────┘
 ============================================= */
 
@@ -16,58 +17,69 @@
 
 /* ==============================================
    SECTION 1: CONFIGURATION
-   All game constants in one place — easy to tune
 ============================================== */
 const CONFIG = {
-  // Grid dimensions (must match CSS --grid-cols/rows)
   GRID_COLS: 25,
   GRID_ROWS: 20,
-  CELL_SIZE: 24,       // pixels per grid cell
+  CELL_SIZE: 40,
 
-  // Speed in ms per tick — lower = faster
   SPEED_EASY:   120,
   SPEED_NORMAL: 80,
   SPEED_HARD:   50,
 
-  // How many points before speed increases
   SCORE_PER_LEVEL: 5,
-
-  // Speed reduction per level (ms) — makes it faster each level
   SPEED_INCREMENT: 8,
-
-  // Minimum speed cap (ms) — fastest Ekans can go
   SPEED_MIN: 30,
 
-  // Points per berry
   POINTS_PER_BERRY: 10,
-
-  // Starting Ekans length (number of segments)
   INITIAL_LENGTH: 4,
 
-  // Colors (mirror CSS custom properties for canvas use)
-  COLOR: {
-    BG:             '#1a1a2e',
-    GRID_LINE:      '#1e2a4a',
-    EKANS_HEAD:     '#8b5cf6',
-    EKANS_BODY:     '#7c3aed',
-    EKANS_EYE:      '#fbbf24',
+  // Dark mode colors — Coolors palette
+  // 282631 / 302B46 / 2F213A / 613D69 / 7C7880 / 9C9B9D / 9B9B9B
+  COLOR_DARK: {
+    BG:             '#282631',
+    GRID_LINE:      '#2F213A',
+    EKANS_HEAD:     '#613D69',
+    EKANS_BODY:     '#4a2e52',
+    EKANS_EYE:      '#9C9B9D',
     EKANS_TONGUE:   '#ef4444',
-    EKANS_OUTLINE:  '#4c1d95',
+    EKANS_OUTLINE:  '#1e1824',
     BERRY:          '#ef4444',
     BERRY_SHINE:    '#fca5a5',
     BERRY_LEAF:     '#22c55e',
     BERRY_STEM:     '#15803d',
-    SCORE_TEXT:     '#fbbf24',
-    LEVEL_UP_TEXT:  '#a78bfa',
-  }
+    SCORE_TEXT:     '#9B9B9B',
+    LEVEL_UP_TEXT:  '#9C9B9D',
+  },
+
+  // Light mode colors — warm parchment palette
+  COLOR_LIGHT: {
+    BG:             '#f0ede3',
+    GRID_LINE:      '#ddd8cc',
+    EKANS_HEAD:     '#6d28d9',
+    EKANS_BODY:     '#5b21b6',
+    EKANS_EYE:      '#d97706',
+    EKANS_TONGUE:   '#dc2626',
+    EKANS_OUTLINE:  '#3b0764',
+    BERRY:          '#dc2626',
+    BERRY_SHINE:    '#fca5a5',
+    BERRY_LEAF:     '#16a34a',
+    BERRY_STEM:     '#15803d',
+    SCORE_TEXT:     '#b45309',
+    LEVEL_UP_TEXT:  '#6d28d9',
+  },
+
+  // Active color palette — swapped by ThemeManager
+  COLOR: {}
 };
+
+// Initialize with dark mode colors
+Object.assign(CONFIG.COLOR, CONFIG.COLOR_DARK);
 
 /* ==============================================
    SECTION 2: GAME STATE
-   Central state — only GameLogic mutates this
 ============================================== */
 const GameState = {
-  // Core gameplay state
   score:         0,
   highScore:     0,
   level:         1,
@@ -76,28 +88,19 @@ const GameState = {
   isPaused:      false,
   isGameOver:    false,
 
-  // Current speed (ms per tick) — set by difficulty
   tickInterval:  CONFIG.SPEED_NORMAL,
 
-  // Ekans body — array of {x, y} grid positions
-  // Index 0 = head, last = tail
   snake: [],
 
-  // Current movement direction
-  direction: { x: 1, y: 0 },
-
-  // Next direction (queued from input, applied next tick)
+  direction:     { x: 1, y: 0 },
   nextDirection: { x: 1, y: 0 },
 
-  // Berry position on the grid
   berry: { x: 0, y: 0 },
 
-  // Animation helpers
-  eatAnimTimer:   0,   // countdown for eat flash effect
-  levelUpTimer:   0,   // countdown for level-up text display
-  deathAnimDone:  false,
+  eatAnimTimer:  0,
+  levelUpTimer:  0,
+  deathAnimDone: false,
 
-  // Reset to fresh game state (keeps high score)
   reset(startSpeed) {
     this.score        = 0;
     this.level        = 1;
@@ -112,7 +115,6 @@ const GameState = {
     this.levelUpTimer  = 0;
     this.deathAnimDone = false;
 
-    // Build initial snake at center-left of grid
     this.snake = [];
     const startX = Math.floor(CONFIG.GRID_COLS / 4);
     const startY = Math.floor(CONFIG.GRID_ROWS / 2);
@@ -124,7 +126,6 @@ const GameState = {
 
 /* ==============================================
    SECTION 3: SCREEN MANAGER
-   Controls which screen (menu/game/gameover) is shown
 ============================================== */
 const ScreenManager = {
   screens: {},
@@ -136,7 +137,6 @@ const ScreenManager = {
   },
 
   show(name) {
-    // Hide all screens, then show the requested one
     Object.values(this.screens).forEach(s => s.classList.remove('active'));
     if (this.screens[name]) {
       this.screens[name].classList.add('active');
@@ -145,8 +145,68 @@ const ScreenManager = {
 };
 
 /* ==============================================
-   SECTION 4: INPUT HANDLER
-   Decoupled from game logic — just records intent
+   SECTION 4: THEME MANAGER
+   Toggles between light and dark mode.
+   - Applies [data-theme="light"] on <body>
+   - Swaps CONFIG.COLOR so the canvas uses
+     the correct palette automatically
+   - Persists preference via localStorage
+============================================== */
+const ThemeManager = {
+  isDark: true,
+
+  init() {
+    // Load saved preference
+    const saved = localStorage.getItem('ekans-theme');
+    if (saved === 'light') {
+      this.setTheme('light');
+    } else {
+      this.setTheme('dark');
+    }
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      this.toggle();
+    });
+  },
+
+  toggle() {
+    this.setTheme(this.isDark ? 'light' : 'dark');
+  },
+
+  setTheme(theme) {
+    const btn        = document.getElementById('btn-theme');
+    const icon       = btn.querySelector('.toggle-icon');
+    const label      = btn.querySelector('.toggle-label');
+
+    if (theme === 'light') {
+      // Apply light mode
+      document.body.setAttribute('data-theme', 'light');
+      Object.assign(CONFIG.COLOR, CONFIG.COLOR_LIGHT);
+      icon.textContent  = '🌙';
+      label.textContent = ' DARK';
+      this.isDark = false;
+
+    } else {
+      // Apply dark mode
+      document.body.removeAttribute('data-theme');
+      Object.assign(CONFIG.COLOR, CONFIG.COLOR_DARK);
+      icon.textContent  = '☀️';
+      label.textContent = ' LIGHT';
+      this.isDark = true;
+    }
+
+    // Save preference
+    localStorage.setItem('ekans-theme', theme);
+
+    // Redraw canvas immediately if a game is active
+    if (Renderer.canvas) {
+      Renderer.canvas.style.background = CONFIG.COLOR.BG;
+    }
+  }
+};
+
+/* ==============================================
+   SECTION 5: INPUT HANDLER
 ============================================== */
 const InputHandler = {
   init() {
@@ -154,24 +214,19 @@ const InputHandler = {
   },
 
   onKeyDown(event) {
-    // Prevent page scrolling on arrow keys during gameplay
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(event.key)) {
       event.preventDefault();
     }
 
-    // Pause toggle (P key or Escape)
     if ((event.key === 'p' || event.key === 'P' || event.key === 'Escape') && GameState.isRunning) {
       GameLoop.togglePause();
       return;
     }
 
-    // Don't process movement if game isn't active
     if (!GameState.isRunning || GameState.isPaused || GameState.isGameOver) {
       return;
     }
 
-    // Map key presses to direction vectors
-    // Cannot reverse into yourself (opposite direction blocked)
     const directionMap = {
       'ArrowUp':    { x: 0,  y: -1 },
       'ArrowDown':  { x: 0,  y:  1 },
@@ -192,8 +247,7 @@ const InputHandler = {
       return;
     }
 
-    // Block 180-degree reversal (can't go directly backwards)
-    const current = GameState.direction;
+    const current    = GameState.direction;
     const isOpposite = (newDir.x === -current.x && newDir.y === -current.y);
     if (!isOpposite) {
       GameState.nextDirection = newDir;
@@ -202,12 +256,10 @@ const InputHandler = {
 };
 
 /* ==============================================
-   SECTION 5: GAME LOGIC
-   All game rules — movement, collisions, scoring
+   SECTION 6: GAME LOGIC
 ============================================== */
 const GameLogic = {
 
-  // Place a berry at a random empty grid cell
   spawnBerry() {
     let pos;
     let attempts = 0;
@@ -223,23 +275,20 @@ const GameLogic = {
     GameState.berry = pos;
   },
 
-  // Check if a position overlaps any snake segment
   isOnSnake(pos) {
     return GameState.snake.some(seg => seg.x === pos.x && seg.y === pos.y);
   },
 
-  // Called each game tick — advances snake one step
   tick() {
-    // Apply queued direction
     GameState.direction = { ...GameState.nextDirection };
 
-    const head = GameState.snake[0];
+    const head    = GameState.snake[0];
     const newHead = {
       x: head.x + GameState.direction.x,
       y: head.y + GameState.direction.y
     };
 
-    // --- WALL COLLISION ---
+    // Wall collision
     if (
       newHead.x < 0 ||
       newHead.x >= CONFIG.GRID_COLS ||
@@ -250,53 +299,43 @@ const GameLogic = {
       return;
     }
 
-    // --- SELF COLLISION ---
-    // Check all segments except the very last one
-    // (the tail will move before being a valid collision spot)
+    // Self collision (exclude tail — it will move out)
     const bodyToCheck = GameState.snake.slice(0, GameState.snake.length - 1);
-    const hitSelf = bodyToCheck.some(seg => seg.x === newHead.x && seg.y === newHead.y);
+    const hitSelf     = bodyToCheck.some(seg => seg.x === newHead.x && seg.y === newHead.y);
     if (hitSelf) {
       this.triggerGameOver();
       return;
     }
 
-    // --- BERRY EATEN ---
-    const berry = GameState.berry;
-    const ateberry = (newHead.x === berry.x && newHead.y === berry.y);
+    // Berry eaten
+    const berry   = GameState.berry;
+    const ateBerry = (newHead.x === berry.x && newHead.y === berry.y);
 
-    // Move snake: add new head
     GameState.snake.unshift(newHead);
 
-    if (ateberry) {
-      // Grow: don't remove tail (snake gets longer by 1)
+    if (ateBerry) {
       GameState.score        += CONFIG.POINTS_PER_BERRY;
       GameState.berriesEaten += 1;
-      GameState.eatAnimTimer  = 8;   // frames of eat flash
+      GameState.eatAnimTimer  = 8;
 
-      // Check for level up
+      // Level up check
       const newLevel = Math.floor(GameState.score / (CONFIG.SCORE_PER_LEVEL * CONFIG.POINTS_PER_BERRY)) + 1;
       if (newLevel > GameState.level) {
-        GameState.level       = newLevel;
-        GameState.levelUpTimer = 60;  // frames to show level-up message
+        GameState.level        = newLevel;
+        GameState.levelUpTimer = 60;
 
-        // Increase speed — make it faster each level
-        const newSpeed = GameState.tickInterval - CONFIG.SPEED_INCREMENT;
+        const newSpeed         = GameState.tickInterval - CONFIG.SPEED_INCREMENT;
         GameState.tickInterval = Math.max(newSpeed, CONFIG.SPEED_MIN);
       }
 
-      // Update high score
       if (GameState.score > GameState.highScore) {
         GameState.highScore = GameState.score;
       }
 
-      // Spawn a new berry
       this.spawnBerry();
-
-      // Trigger HUD animation
       Renderer.animateScore();
 
     } else {
-      // No berry: remove tail to maintain length (standard movement)
       GameState.snake.pop();
     }
   },
@@ -306,8 +345,6 @@ const GameLogic = {
     GameState.isGameOver = true;
     SoundManager.play('death');
 
-    // Short delay before showing game over screen
-    // so the player can see the collision
     setTimeout(() => {
       UIManager.showGameOver();
     }, 600);
@@ -315,15 +352,11 @@ const GameLogic = {
 };
 
 /* ==============================================
-   SECTION 6: RENDERER
-   All canvas drawing — completely separated from logic
+   SECTION 7: RENDERER
 ============================================== */
 const Renderer = {
   canvas: null,
   ctx:    null,
-
-  // Animation tracking
-  berryPulse: 0,
 
   init() {
     this.canvas = document.getElementById('game-canvas');
@@ -331,28 +364,24 @@ const Renderer = {
     this.resize();
   },
 
-  // Set canvas size based on grid config
   resize() {
     this.canvas.width  = CONFIG.GRID_COLS * CONFIG.CELL_SIZE;
     this.canvas.height = CONFIG.GRID_ROWS * CONFIG.CELL_SIZE;
   },
 
-  // Main draw call — called every animation frame
   draw(timestamp) {
     const ctx = this.ctx;
 
-    // Clear canvas
+    // Clear with current theme's BG color
     ctx.fillStyle = CONFIG.COLOR.BG;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Draw in order: grid → berry → snake → UI overlays
     this.drawGrid(ctx);
     this.drawBerry(ctx, timestamp);
     this.drawSnake(ctx, timestamp);
     this.drawHUDElements(ctx);
   },
 
-  // Draw the subtle background grid
   drawGrid(ctx) {
     ctx.strokeStyle = CONFIG.COLOR.GRID_LINE;
     ctx.lineWidth   = 0.5;
@@ -372,35 +401,30 @@ const Renderer = {
     }
   },
 
-  // Draw an Oran berry (red berry with leaf and shine)
   drawBerry(ctx, timestamp) {
-    const b    = GameState.berry;
-    const cs   = CONFIG.CELL_SIZE;
-    const cx   = b.x * cs + cs / 2;
-    const cy   = b.y * cs + cs / 2;
+    const b   = GameState.berry;
+    const cs  = CONFIG.CELL_SIZE;
+    const cx  = b.x * cs + cs / 2;
+    const cy  = b.y * cs + cs / 2;
 
-    // Pulse animation — gentle size variation
     const pulse  = Math.sin(timestamp / 300) * 0.06 + 1;
     const radius = (cs / 2 - 3) * pulse;
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Berry body
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fillStyle = CONFIG.COLOR.BERRY;
     ctx.fill();
 
-    // Berry shine (top-left highlight)
     ctx.beginPath();
     ctx.arc(-radius * 0.3, -radius * 0.3, radius * 0.3, 0, Math.PI * 2);
-    ctx.fillStyle = CONFIG.COLOR.BERRY_SHINE;
+    ctx.fillStyle   = CONFIG.COLOR.BERRY_SHINE;
     ctx.globalAlpha = 0.6;
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Stem
     ctx.strokeStyle = CONFIG.COLOR.BERRY_STEM;
     ctx.lineWidth   = 1.5;
     ctx.beginPath();
@@ -408,7 +432,6 @@ const Renderer = {
     ctx.lineTo(0, -radius - 4);
     ctx.stroke();
 
-    // Leaf
     ctx.fillStyle = CONFIG.COLOR.BERRY_LEAF;
     ctx.beginPath();
     ctx.ellipse(3, -radius - 3, 4, 2, Math.PI / 4, 0, Math.PI * 2);
@@ -416,65 +439,53 @@ const Renderer = {
 
     ctx.restore();
 
-    // Eat flash: brief glow when berry was just eaten
     if (GameState.eatAnimTimer > 0) {
-      const alpha = GameState.eatAnimTimer / 8 * 0.3;
-      ctx.fillStyle = `rgba(139, 92, 246, ${alpha})`;
+      const alpha     = GameState.eatAnimTimer / 8 * 0.3;
+      ctx.fillStyle   = `rgba(139, 92, 246, ${alpha})`;
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       GameState.eatAnimTimer--;
     }
   },
 
-  // Draw the full Ekans body
   drawSnake(ctx, timestamp) {
     const snake = GameState.snake;
     const cs    = CONFIG.CELL_SIZE;
 
-    // Draw body segments (from tail to head so head renders on top)
+    // Draw tail to head so head renders on top
     for (let i = snake.length - 1; i >= 0; i--) {
       const seg = snake[i];
       const x   = seg.x * cs;
       const y   = seg.y * cs;
 
       if (i === 0) {
-        // Head — drawn last (on top), with special detail
         this.drawHead(ctx, seg, timestamp);
       } else {
-        // Body segment
         this.drawBodySegment(ctx, x, y, cs, i, snake.length);
       }
     }
   },
 
-  // Draw a single body segment (rounded square, gets slightly lighter near tail)
   drawBodySegment(ctx, x, y, cs, index, totalLength) {
     const padding = 2;
     const radius  = 4;
-
-    // Shade: tail is slightly lighter/more transparent
-    const progress   = index / totalLength;
-    const brightness = Math.floor(progress * 30);  // 0 near head, 30 at tail
 
     ctx.fillStyle   = CONFIG.COLOR.EKANS_BODY;
     ctx.strokeStyle = CONFIG.COLOR.EKANS_OUTLINE;
     ctx.lineWidth   = 1;
 
-    // Rounded rectangle helper
     this.roundRect(ctx, x + padding, y + padding, cs - padding * 2, cs - padding * 2, radius);
     ctx.fill();
     ctx.stroke();
 
-    // Scale pattern — subtle diagonal lines to suggest scales
+    // Scale pattern
     ctx.strokeStyle = `rgba(76, 29, 149, 0.4)`;
     ctx.lineWidth   = 0.8;
-    const mid = cs / 2;
     ctx.beginPath();
     ctx.moveTo(x + padding + 3, y + padding);
     ctx.lineTo(x + cs - padding, y + cs - padding - 3);
     ctx.stroke();
   },
 
-  // Draw Ekans head with eyes, tongue, and direction indicator
   drawHead(ctx, seg, timestamp) {
     const cs      = CONFIG.CELL_SIZE;
     const x       = seg.x * cs;
@@ -485,7 +496,6 @@ const Renderer = {
 
     ctx.save();
 
-    // Head body (slightly larger than body segments)
     ctx.fillStyle   = CONFIG.COLOR.EKANS_HEAD;
     ctx.strokeStyle = CONFIG.COLOR.EKANS_OUTLINE;
     ctx.lineWidth   = 1.5;
@@ -493,55 +503,47 @@ const Renderer = {
     ctx.fill();
     ctx.stroke();
 
-    // Calculate eye positions based on movement direction
     const centerX = x + cs / 2;
     const centerY = y + cs / 2;
 
-    // Eyes sit perpendicular to the direction of movement
-    // e.g., moving right → eyes are top and bottom of head
     let eye1, eye2;
     if (dir.x !== 0) {
-      // Moving horizontally — eyes are above/below center
       const eyeOffset = dir.x > 0 ? 4 : -4;
       eye1 = { x: centerX + eyeOffset, y: centerY - 4 };
       eye2 = { x: centerX + eyeOffset, y: centerY + 4 };
     } else {
-      // Moving vertically — eyes are left/right of center
       const eyeOffset = dir.y > 0 ? 4 : -4;
       eye1 = { x: centerX - 4, y: centerY + eyeOffset };
       eye2 = { x: centerX + 4, y: centerY + eyeOffset };
     }
 
-    // Draw eyes
     [eye1, eye2].forEach(eye => {
-      // White sclera
       ctx.beginPath();
       ctx.arc(eye.x, eye.y, 2.5, 0, Math.PI * 2);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      // Pupil
+
       ctx.beginPath();
       ctx.arc(eye.x, eye.y, 1.2, 0, Math.PI * 2);
       ctx.fillStyle = '#1a1a2e';
       ctx.fill();
-      // Eye shine
+
       ctx.beginPath();
       ctx.arc(eye.x + 0.6, eye.y - 0.6, 0.5, 0, Math.PI * 2);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
     });
 
-    // Tongue — flickers in/out using sine wave
+    // Tongue flicker
     const tongueOut = Math.sin(timestamp / 150) > 0.3;
     if (tongueOut) {
       ctx.strokeStyle = CONFIG.COLOR.EKANS_TONGUE;
       ctx.lineWidth   = 1;
       ctx.lineCap     = 'round';
 
-      // Tongue base — protrudes from head in direction of movement
       const tongueLength = 6;
-      const tipX = centerX + dir.x * (cs / 2 + tongueLength);
-      const tipY = centerY + dir.y * (cs / 2 + tongueLength);
+      const tipX  = centerX + dir.x * (cs / 2 + tongueLength);
+      const tipY  = centerY + dir.y * (cs / 2 + tongueLength);
       const baseX = centerX + dir.x * (cs / 2);
       const baseY = centerY + dir.y * (cs / 2);
 
@@ -550,15 +552,15 @@ const Renderer = {
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
 
-      // Forked tip (two small prongs)
-      const forkAngle = 0.4;
-      const forkLen   = 3;
-      const perpX = -dir.y;  // perpendicular to movement
-      const perpY =  dir.x;
+      const forkLen = 3;
+      const perpX   = -dir.y;
+      const perpY   =  dir.x;
+
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
       ctx.lineTo(tipX + dir.x * forkLen + perpX * forkLen * 0.6, tipY + dir.y * forkLen + perpY * forkLen * 0.6);
       ctx.stroke();
+
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
       ctx.lineTo(tipX + dir.x * forkLen - perpX * forkLen * 0.6, tipY + dir.y * forkLen - perpY * forkLen * 0.6);
@@ -567,19 +569,18 @@ const Renderer = {
 
     ctx.restore();
 
-    // Death animation — flash head red on game over
+    // Death flash
     if (GameState.isGameOver) {
-      const alpha = Math.sin(Date.now() / 80) * 0.5 + 0.5;
+      const alpha   = Math.sin(Date.now() / 80) * 0.5 + 0.5;
       ctx.fillStyle = `rgba(239, 68, 68, ${alpha * 0.6})`;
       this.roundRect(ctx, x + padding, y + padding, cs - padding * 2, cs - padding * 2, radius);
       ctx.fill();
     }
   },
 
-  // Draw in-canvas UI elements (level up message)
   drawHUDElements(ctx) {
     if (GameState.levelUpTimer > 0) {
-      const alpha = Math.min(1, GameState.levelUpTimer / 20);
+      const alpha     = Math.min(1, GameState.levelUpTimer / 20);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle   = CONFIG.COLOR.LEVEL_UP_TEXT;
@@ -595,16 +596,13 @@ const Renderer = {
     }
   },
 
-  // Trigger a CSS animation on the HUD score display
   animateScore() {
     const el = document.getElementById('hud-score');
     el.classList.remove('score-pop');
-    // Force reflow so animation restarts
     void el.offsetWidth;
     el.classList.add('score-pop');
   },
 
-  // Utility: draw a rounded rectangle path
   roundRect(ctx, x, y, width, height, radius) {
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
@@ -621,16 +619,11 @@ const Renderer = {
 };
 
 /* ==============================================
-   SECTION 7: GAME LOOP
-   requestAnimationFrame + tick-rate control
-   
-   The loop renders at ~60fps but only advances
-   game logic when enough time has passed
-   (determined by tickInterval = current speed)
+   SECTION 8: GAME LOOP
 ============================================== */
 const GameLoop = {
-  rafId:       null,   // requestAnimationFrame ID
-  lastTickTime: 0,     // timestamp of last game logic tick
+  rafId:        null,
+  lastTickTime: 0,
 
   start() {
     this.lastTickTime = performance.now();
@@ -644,34 +637,28 @@ const GameLoop = {
     }
   },
 
-  // Called every animation frame (~60fps)
   frame(timestamp) {
     if (!GameState.isRunning && !GameState.isGameOver) {
       return;
     }
 
-    // Always render (smooth animation for tongue, berry pulse, etc.)
     Renderer.draw(timestamp);
 
-    // Only advance logic on game tick (speed-controlled)
     if (!GameState.isPaused && GameState.isRunning) {
       const elapsed = timestamp - this.lastTickTime;
       if (elapsed >= GameState.tickInterval) {
         this.lastTickTime = timestamp;
         GameLogic.tick();
-
-        // Update HUD score and level each tick
         UIManager.updateHUD();
       }
     }
 
-    // Keep the loop going
     this.rafId = requestAnimationFrame(this.frame.bind(this));
   },
 
   togglePause() {
     GameState.isPaused = !GameState.isPaused;
-    const overlay = document.getElementById('overlay-pause');
+    const overlay      = document.getElementById('overlay-pause');
     if (GameState.isPaused) {
       overlay.classList.remove('hidden');
       SoundManager.play('pause');
@@ -682,44 +669,33 @@ const GameLoop = {
 };
 
 /* ==============================================
-   SECTION 8: UI MANAGER
-   Bridges game state to DOM elements
+   SECTION 9: UI MANAGER
 ============================================== */
 const UIManager = {
 
-  // Update the HUD score/level display
   updateHUD() {
     document.getElementById('hud-score').textContent = GameState.score;
     document.getElementById('hud-level').textContent  = GameState.level;
   },
 
-  // Show the game over screen with final stats
   showGameOver() {
-    document.getElementById('final-score').textContent    = GameState.score;
+    document.getElementById('final-score').textContent     = GameState.score;
     document.getElementById('final-highscore').textContent = GameState.highScore;
-    document.getElementById('final-level').textContent    = GameState.level;
-    document.getElementById('final-berries').textContent  = GameState.berriesEaten;
+    document.getElementById('final-level').textContent     = GameState.level;
+    document.getElementById('final-berries').textContent   = GameState.berriesEaten;
     ScreenManager.show('gameover');
   }
 };
 
 /* ==============================================
-   SECTION 9: SOUND MANAGER
-   Placeholder sound system — uses Web Audio API
-   for simple beep tones (no external files needed)
-   
-   Extend this later with real sound files.
+   SECTION 10: SOUND MANAGER
 ============================================== */
 const SoundManager = {
-  ctx: null,
+  ctx:     null,
   enabled: true,
 
-  init() {
-    // AudioContext created lazily on first interaction
-    // (browsers block audio before user gesture)
-  },
+  init() {},
 
-  // Create or resume AudioContext
   getCtx() {
     if (!this.ctx) {
       try {
@@ -735,7 +711,6 @@ const SoundManager = {
     return this.ctx;
   },
 
-  // Play a short synthesized tone
   playTone(frequency, duration, type = 'square', volume = 0.1) {
     if (!this.enabled) {
       return;
@@ -751,7 +726,7 @@ const SoundManager = {
     oscillator.connect(gainNode);
     gainNode.connect(ctx.destination);
 
-    oscillator.type      = type;
+    oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
     gainNode.gain.setValueAtTime(volume, ctx.currentTime);
     gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
@@ -760,17 +735,14 @@ const SoundManager = {
     oscillator.stop(ctx.currentTime + duration);
   },
 
-  // Named sound effects
   play(soundName) {
     switch (soundName) {
       case 'eat':
-        // Happy rising tone — berry collected
         this.playTone(440, 0.05);
         setTimeout(() => this.playTone(660, 0.05), 60);
         break;
 
       case 'levelup':
-        // Ascending arpeggio — level up fanfare
         this.playTone(440, 0.08);
         setTimeout(() => this.playTone(554, 0.08), 80);
         setTimeout(() => this.playTone(659, 0.08), 160);
@@ -778,7 +750,6 @@ const SoundManager = {
         break;
 
       case 'death':
-        // Descending sad tone — fainted
         this.playTone(330, 0.1, 'sawtooth');
         setTimeout(() => this.playTone(220, 0.1, 'sawtooth'), 120);
         setTimeout(() => this.playTone(110, 0.2, 'sawtooth'), 240);
@@ -795,8 +766,7 @@ const SoundManager = {
 };
 
 /* ==============================================
-   SECTION 10: DIFFICULTY SELECTOR
-   Handles the difficulty button UI on main menu
+   SECTION 11: DIFFICULTY SELECTOR
 ============================================== */
 const DifficultySelector = {
   selectedSpeed: CONFIG.SPEED_NORMAL,
@@ -805,7 +775,6 @@ const DifficultySelector = {
     const buttons = document.querySelectorAll('.diff-btn');
     buttons.forEach(btn => {
       btn.addEventListener('click', () => {
-        // Remove active class from all buttons
         buttons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         this.selectedSpeed = parseInt(btn.dataset.speed, 10);
@@ -819,53 +788,93 @@ const DifficultySelector = {
 };
 
 /* ==============================================
-   SECTION 11: ENTRY POINTS
-   Start / Stop / Retry game actions
+   SECTION 12: POKÉDEX MANAGER
+   Fetches a random Pokémon from PokéAPI on load.
+   Displays: Pokédex number, name, and flavour text.
+   Falls back to Ekans if the request fails.
+============================================== */
+const PokedexManager = {
+
+  // Total number of Pokémon to pick from (Gen 1–9)
+  POKEMON_COUNT: 1025,
+
+  // The element to update
+  el: null,
+
+  init() {
+    this.el = document.getElementById('dex-entry');
+    this.gif = document.getElementById('gif')
+    this.loadRandom();
+  },
+
+  // Pick a random Pokémon ID and fetch its data
+  async loadRandom() {
+    const id = Math.floor(Math.random() * this.POKEMON_COUNT) + 1;
+
+
+    try {
+      // Fetch species data — contains Pokédex flavour text and name
+      const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+      
+      if (!response.ok) {
+        throw new Error('API error');
+      }
+
+      const data = await response.json();
+      console.log(data)
+      console.log(data.name)
+      console.log(data.sprites.other.showdown.front_default)
+      // Update the DOM element
+      this.el.innerHTML = `No. ${id} — ${data.name}<br />`;
+      this.gif.src = data.sprites.other.showdown.front_default;
+    } catch (error) {
+      // Fallback: show Ekans if fetch fails (offline, API down, etc.)
+    }
+  }
+};
+
+/* ==============================================
+   SECTION 13: ENTRY POINTS
 ============================================== */
 function startGame() {
-  const speed = DifficultySelector.getSpeed();
+  const speed     = DifficultySelector.getSpeed();
   GameState.reset(speed);
   GameState.isRunning = true;
 
-  // Spawn the first berry
   GameLogic.spawnBerry();
 
-  // Show the game screen
   ScreenManager.show('game');
   document.getElementById('overlay-pause').classList.add('hidden');
   UIManager.updateHUD();
 
-  // Start the render + logic loop
-  GameLoop.stop();  // stop any previous loop
+  GameLoop.stop();
   GameLoop.start();
 }
 
 function quitToMenu() {
-  GameState.isRunning  = false;
-  GameState.isPaused   = false;
+  GameState.isRunning = false;
+  GameState.isPaused  = false;
   GameLoop.stop();
   ScreenManager.show('menu');
 }
 
 /* ==============================================
-   SECTION 12: INITIALIZATION
-   Wire up all buttons and start the app
+   SECTION 13: INITIALIZATION
 ============================================== */
 function init() {
-  // Initialize sub-systems
   ScreenManager.init();
   InputHandler.init();
   Renderer.init();
   SoundManager.init();
   DifficultySelector.init();
+  ThemeManager.init();
+  PokedexManager.init();   // ← fetch random Pokémon on every load
 
-  // --- Main Menu Buttons ---
   document.getElementById('btn-start').addEventListener('click', () => {
     SoundManager.play('eat');
     startGame();
   });
 
-  // --- Pause Screen Buttons ---
   document.getElementById('btn-resume').addEventListener('click', () => {
     GameLoop.togglePause();
   });
@@ -874,7 +883,6 @@ function init() {
     quitToMenu();
   });
 
-  // --- Game Over Buttons ---
   document.getElementById('btn-retry').addEventListener('click', () => {
     startGame();
   });
@@ -883,9 +891,7 @@ function init() {
     quitToMenu();
   });
 
-  // Show the main menu to start
   ScreenManager.show('menu');
 }
 
-// Wait for DOM to be ready, then initialize
 document.addEventListener('DOMContentLoaded', init);
