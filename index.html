@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ekans — Pokémon Snake</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- =============================================
+       MAIN MENU SCREEN
+       Shown at startup, hidden once game starts
+  ============================================= -->
+  <div id="screen-menu" class="screen active">
+    <div class="panel">
+      <div class="pokemon-logo">POKÉMON</div>
+      <h1 class="game-title">EKANS</h1>
+      <p class="game-subtitle">Snake Edition</p>
+
+      <!-- Ekans ASCII art placeholder (no external assets needed) -->
+      <div class="ekans-art" aria-label="Ekans illustration">
+        <div class="snake-preview">
+          <span class="head">@</span>
+          <span class="body">~</span>
+          <span class="body">~</span>
+          <span class="body">~</span>
+          <span class="body">~</span>
+          <span class="tail">o</span>
+        </div>
+        <p class="dex-entry">No. 023 — EKANS<br />Moves faster as it grows longer.</p>
+      </div>
+
+      <!-- Difficulty selection -->
+      <div class="difficulty-selector">
+        <p class="label">SELECT DIFFICULTY</p>
+        <div class="difficulty-buttons">
+          <button class="diff-btn active" data-speed="120" id="diff-easy">EASY</button>
+          <button class="diff-btn" data-speed="80" id="diff-normal">NORMAL</button>
+          <button class="diff-btn" data-speed="50" id="diff-hard">HARD</button>
+        </div>
+      </div>
+
+      <button id="btn-start" class="btn-primary">▶ START GAME</button>
+      <p class="controls-hint">Arrow Keys / WASD to move &nbsp;|&nbsp; P to pause</p>
+    </div>
+  </div>
+
+  <!-- =============================================
+       GAME SCREEN
+       Contains the canvas + HUD overlay
+  ============================================= -->
+  <div id="screen-game" class="screen">
+    <!-- HUD: score and level displayed above the canvas -->
+    <div id="hud">
+      <div class="hud-item">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value">0</span>
+      </div>
+      <div class="hud-item hud-center">
+        <span class="hud-label">EKANS</span>
+      </div>
+      <div class="hud-item hud-right">
+        <span class="hud-label">LEVEL</span>
+        <span id="hud-level" class="hud-value">1</span>
+      </div>
+    </div>
+
+    <!-- The main game canvas — all rendering happens here -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Pause overlay — shown/hidden via class toggle -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="panel compact">
+        <h2>⏸ PAUSED</h2>
+        <p>Press <strong>P</strong> to resume</p>
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-quit-pause" class="btn-secondary">QUIT TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       GAME OVER SCREEN
+       Shown when Ekans collides with wall or self
+  ============================================= -->
+  <div id="screen-gameover" class="screen">
+    <div class="panel">
+      <div class="fainted-text">EKANS<br/>FAINTED!</div>
+      <div class="ekans-fainted" aria-label="Fainted Ekans">
+        <span class="fainted-art">@_~_~_~_o</span>
+      </div>
+      <div class="final-stats">
+        <div class="stat-row">
+          <span>SCORE</span>
+          <span id="final-score">0</span>
+        </div>
+        <div class="stat-row">
+          <span>HIGH SCORE</span>
+          <span id="final-highscore">0</span>
+        </div>
+        <div class="stat-row">
+          <span>LEVEL REACHED</span>
+          <span id="final-level">1</span>
+        </div>
+        <div class="stat-row">
+          <span>BERRIES ATE</span>
+          <span id="final-berries">0</span>
+        </div>
+      </div>
+      <button id="btn-retry" class="btn-primary">▶ TRY AGAIN</button>
+      <button id="btn-menu" class="btn-secondary">MAIN MENU</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
